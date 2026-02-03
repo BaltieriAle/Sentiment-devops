@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+    stages {
+        stage('Build') {
+            steps {
+                sh 'docker build -t sentiment-api ./docker'
+            }
+        }
+        stage('Test') {
+            steps {
+                // Avvia l'API in background
+                sh 'docker-compose up -d sentiment-api'
+                
+                // Attendi qualche secondo che il servizio sia pronto
+                sh 'sleep 5'
+                
+                // Esegui i test
+                sh 'pytest tests/'
+                
+                // Ferma l'API dopo i test
+                sh 'docker-compose down'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'docker-compose up -d --build'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
+        }
+        always {
+            echo 'Cleaning up...'
+            sh 'docker system prune -f || true'
+        }
+    }
+}
